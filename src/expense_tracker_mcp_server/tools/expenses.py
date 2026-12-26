@@ -2,22 +2,67 @@
 
 import sqlite3
 
-from ..main import DB_PATH, mcp
+from ..server import DB_PATH, mcp
 
 
 @mcp.tool()
-def add_expense(date, amount, category, subcategory="", note=""):
-    """Add a new expense entry to the database."""
+def add_expense(
+    date : str, amount : float, category : str, subcategory: str="", note: str=""
+    ):
+    """Add an expense and ensure it has a useful note.
+
+    Date, amount, and category are required. If this tool returns
+    ``missing_fields``, ask the user for all listed details in one follow-up;
+    do not guess or save the expense until they are provided.
+
+    If the user describes the purchase but does not explicitly provide a note,
+    write a short factual note using only details from their request. Never
+    invent a merchant, item, or purpose. If no description is available, the
+    function creates a neutral note from the category and subcategory.
+    """
+    missing_fields = []
+    if not isinstance(date, str) or not date.strip():
+        missing_fields.append("date")
+    if amount is None:
+        missing_fields.append("amount")
+    if not isinstance(category, str) or not category.strip():
+        missing_fields.append("category")
+    if missing_fields:
+        return {
+            "status": "needs_input",
+            "message": "Please ask the user for all missing required details before saving.",
+            "missing_fields": missing_fields,
+        }
+
+    if amount <= 0:
+        return {
+            "status": "error",
+            "message": "Expense amount must be greater than zero.",
+        }
+
+    note = (note or "").strip()
+    note_generated = not note
+    if note_generated:
+        category_label = (category or "Unspecified").strip().replace("_", " ").title()
+        subcategory_label = (subcategory or "").strip().replace("_", " ").title()
+        label = f"{category_label} / {subcategory_label}" if subcategory_label else category_label
+        note = f"{label} expense"
+
     with sqlite3.connect(DB_PATH) as connection:
         cursor = connection.execute(
             "INSERT INTO expenses(date, amount, category, subcategory, note) VALUES (?,?,?,?,?)",
             (date, amount, category, subcategory, note),
         )
-        return {"status": "ok", "id": cursor.lastrowid}
+        return {
+            "status": "ok",
+            "id": cursor.lastrowid,
+            "note": note,
+            "note_generated": note_generated,
+        }
 
 
 @mcp.tool()
-def list_expenses(start_date, end_date):
+def list_expenses(start_date : str, end_date : str):
     """List expense entries within an inclusive date range."""
     with sqlite3.connect(DB_PATH) as connection:
         cursor = connection.execute(
@@ -30,7 +75,7 @@ def list_expenses(start_date, end_date):
 
 
 @mcp.tool()
-def summarize(start_date, end_date, category=None):
+def summarize(start_date: str, end_date: str, category: str=None):
     """Summarize expenses by category within an inclusive date range."""
     query = """SELECT category, SUM(amount) AS total_amount
                FROM expenses WHERE date BETWEEN ? AND ?"""

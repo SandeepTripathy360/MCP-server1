@@ -2,8 +2,8 @@
 import sqlite3
 import statistics
 
-from server import mcp
-from server import DB_PATH
+from ..server import mcp
+from ..server import DB_PATH
 
 
 @mcp.tool()

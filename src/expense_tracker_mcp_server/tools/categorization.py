@@ -1,9 +1,7 @@
 
 import json
 
-from ..server import mcp
-from ..server import CATEGORIES_PATH
-
+from ..server import CATEGORIES_PATH, mcp
 
 @mcp.tool()
 def get_categories():
@@ -29,3 +27,4 @@ def get_categories():
             "status": "error",
             "message": "Categories file contains invalid JSON."
         }
+

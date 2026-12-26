@@ -1,14 +1,15 @@
 """Application entry point and shared FastMCP instance."""
 
 import sqlite3
-from pathlib import Path
 
-from .server import DB_PATH, mcp
+from .server import CATEGORIES_PATH, DB_PATH, mcp
+from .tools import anomalies as _anomalies
+from .tools import analytics as _analytics
 from .tools import budgets as _budgets
+from .tools import categorization as _categorization
+from .tools import duplicates as _duplicates
 from .tools import expenses as _expenses
 from .tools import insights as _insights
-
-CATEGORIES_PATH = Path(__file__).resolve().parent / "resources" / "categories.json"
 
 
 @mcp.resource("expense://categories", mime_type="application/json")
@@ -19,6 +20,7 @@ def categories() -> str:
 
 def init_db() -> None:
     """Create the database tables used by the tools."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB_PATH) as connection:
         connection.execute(
             """CREATE TABLE IF NOT EXISTS expenses(
@@ -46,3 +48,7 @@ def main() -> None:
     """Initialize storage and run the MCP server over stdio."""
     init_db()
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()
